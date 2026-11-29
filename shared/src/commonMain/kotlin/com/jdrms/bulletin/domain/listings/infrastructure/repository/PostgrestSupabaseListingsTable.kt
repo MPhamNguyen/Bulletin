@@ -4,6 +4,7 @@ import com.jdrms.bulletin.domain.listings.domain.model.ListingUpdateIntent
 import com.jdrms.bulletin.domain.listings.infrastructure.dto.SupabaseListingDto
 import com.jdrms.bulletin.domain.listings.infrastructure.dto.SupabaseListingEditRequest
 import com.jdrms.bulletin.domain.listings.infrastructure.dto.SupabaseListingInsertDto
+import com.jdrms.bulletin.domain.listings.infrastructure.dto.SupabaseListingPostRequest
 import com.jdrms.bulletin.domain.listings.infrastructure.dto.SupabaseListingWriteDto
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -21,7 +22,7 @@ internal class PostgrestSupabaseListingsTable(
     }
 
     override suspend fun insert(listing: SupabaseListingInsertDto) {
-        supabase.from(SupabaseListingsRepository.LISTINGS_TABLE).insert(listing)
+        supabase.postgrest.rpc("post_listing", SupabaseListingPostRequest(listing))
     }
 
     override suspend fun update(listing: SupabaseListingWriteDto, intent: ListingUpdateIntent) {
