@@ -216,13 +216,13 @@ Microsoft sign-in is a build-time feature flag, **on in debug builds and off in 
 
 Listing posting requires `supabase/migrations/20261128000000_post_listing.sql` before
 running the updated app. Post Listing calls `post_listing`, which assigns `created_at = now()`
-on insertion under the caller's RLS policies. Routine updates and seller edits do not send
+on insertion after explicit active-account and seller-ownership checks matching INSERT RLS.
+The RPC uses definer rights because clients cannot write the protected timestamp column.
+Routine updates and seller edits do not send
 `created_at`. The migration removes the column default so administrative inserts must supply
-their chosen creation time. It does not change existing timestamps or remove hosted triggers.
-Before applying, inspect the hosted listing triggers for timestamp enforcement; any trigger
-that overwrites or forbids changes to `created_at` must be reconciled to allow administrative
-overrides while preserving its other rules. This migration has not been verified against the
-hosted schema; this checkout is not linked to a Supabase project.
+their chosen creation time. It removes the hosted `set_listing_created_at` trigger, which
+previously overwrote insert timestamps and reverted timestamp updates. Existing timestamps
+are unchanged. Administrative overrides are preserved by later app updates.
 
 The baseline schema, functions, RLS policies, storage buckets and Auth settings live in the hosted Supabase project and are not fully represented in this repository. `supabase/migrations/` contains incremental changes made after that gap was identified, beginning with marketplace interests. `supabase/config.toml` is local development configuration only and does not describe the hosted project. Before connecting a different project, its schema, functions, RLS, storage buckets and policies, and Auth settings must be reconciled with the hosted one.
 
