@@ -3,6 +3,7 @@ package com.jdrms.bulletin.domain.marketplace.presentation
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestAlert
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestIdentity
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestNotifier
+import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestPreferenceStore
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceListingInsertObserver
 import com.jdrms.bulletin.domain.marketplace.domain.model.MarketplaceInterestOwnerId
 import com.jdrms.bulletin.domain.marketplace.domain.model.MarketplaceItem
@@ -22,6 +23,7 @@ internal class MarketplaceInterestNotificationCoordinator(
     private val listingObserver: MarketplaceListingInsertObserver,
     private val listingEvents: MarketplaceInterestListingEvents,
     private val matchLoader: MarketplaceInterestMatchLoader,
+    private val preferenceStore: MarketplaceInterestPreferenceStore,
     private val notifier: MarketplaceInterestNotifier,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) {
@@ -51,15 +53,18 @@ internal class MarketplaceInterestNotificationCoordinator(
     ) {
         try {
             val listing = loadMatchingListing(listingId)
-            trace("notifier_calling${if (listing != null) "_with_details" else "_generic"}")
+            if (listing == null || !preferenceStore.get(owner).any { it.matches(listing) }) {
+                trace("listing_does_not_match_interests")
+                return
+            }
+            trace("notifier_calling_with_details")
             notifier.show(
                 MarketplaceInterestAlert(
                     listingId = listingId,
                     recipientId = owner,
-                    title = listing?.title ?: "New listing matches your interests",
-                    summary = listing?.let { "${it.category.displayName()} - ${it.price.formatted}" }
-                        ?: "Check the Marketplace for details",
-                    createdAtMillis = listing?.createdAtMillis ?: System.currentTimeMillis()
+                    title = listing.title,
+                    summary = "${listing.category.displayName()} - ${listing.price.formatted}",
+                    createdAtMillis = listing.createdAtMillis
                 )
             )
         } catch (cancelled: CancellationException) {

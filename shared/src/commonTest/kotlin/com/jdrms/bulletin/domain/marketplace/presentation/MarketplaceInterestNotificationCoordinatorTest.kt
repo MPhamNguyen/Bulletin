@@ -3,9 +3,11 @@ package com.jdrms.bulletin.domain.marketplace.presentation
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestAlert
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestIdentity
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestNotifier
+import com.jdrms.bulletin.domain.marketplace.application.MarketplaceInterestPreferenceStore
 import com.jdrms.bulletin.domain.marketplace.application.MarketplaceListingInsertObserver
 import com.jdrms.bulletin.domain.marketplace.application.SearchMarketplace
 import com.jdrms.bulletin.domain.marketplace.domain.model.MarketplaceCategory
+import com.jdrms.bulletin.domain.marketplace.domain.model.MarketplaceInterest
 import com.jdrms.bulletin.domain.marketplace.domain.model.MarketplaceInterestOwnerId
 import com.jdrms.bulletin.domain.marketplace.domain.model.MarketplaceItemId
 import com.jdrms.bulletin.domain.marketplace.infrastructure.dto.MarketplaceListingDto
@@ -42,6 +44,7 @@ class MarketplaceInterestNotificationCoordinatorTest {
                 listingObserver = MarketplaceListingInsertObserver { inserts },
                 listingEvents = listingEvents,
                 matchLoader = MarketplaceInterestMatchLoader(search) {},
+                preferenceStore = TestPreferenceStore(owner),
                 notifier = notifier
             )
 
@@ -57,13 +60,13 @@ class MarketplaceInterestNotificationCoordinatorTest {
     }
 
     @Test
-    fun listingFoundByIdEvenWhenNotOnFirstPage() = runTest {
+    fun doesNotNotifyForAnInsertOutsideSavedInterests() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val owner = MarketplaceInterestOwnerId("student-one")
             val owners = MutableStateFlow<MarketplaceInterestOwnerId?>(owner)
             val inserts = MutableSharedFlow<MarketplaceItemId>(extraBufferCapacity = 1)
-            val dto = dto("eventually-visible", MarketplaceCategory.ELECTRONICS)
+            val dto = dto("unmatched", MarketplaceCategory.FURNITURE)
             val notifier = RecordingNotifier()
             val search = SearchMarketplace(
                 InMemoryMarketplaceRepository(initialListings = listOf(dto))
@@ -73,15 +76,16 @@ class MarketplaceInterestNotificationCoordinatorTest {
                 listingObserver = MarketplaceListingInsertObserver { inserts },
                 listingEvents = MarketplaceInterestListingEvents(),
                 matchLoader = MarketplaceInterestMatchLoader(search) {},
+                preferenceStore = TestPreferenceStore(owner),
                 notifier = notifier
             )
 
             coordinator.start()
             advanceUntilIdle()
-            inserts.emit(MarketplaceItemId("eventually-visible"))
+            inserts.emit(MarketplaceItemId("unmatched"))
             advanceUntilIdle()
 
-            assertEquals(listOf("eventually-visible"), notifier.alerts.map { it.listingId.value })
+            assertEquals(emptyList(), notifier.alerts)
         } finally {
             Dispatchers.resetMain()
         }
@@ -93,6 +97,15 @@ class MarketplaceInterestNotificationCoordinatorTest {
             alerts += alert
         }
         override fun clearAll() = Unit
+    }
+
+    private class TestPreferenceStore(
+        private val owner: MarketplaceInterestOwnerId
+    ) : MarketplaceInterestPreferenceStore {
+        override suspend fun get(ownerId: MarketplaceInterestOwnerId): Set<MarketplaceInterest> =
+            if (ownerId == owner) setOf(MarketplaceInterest(MarketplaceCategory.ELECTRONICS)) else emptySet()
+
+        override suspend fun set(ownerId: MarketplaceInterestOwnerId, interests: Set<MarketplaceInterest>) = Unit
     }
 
     private companion object {
