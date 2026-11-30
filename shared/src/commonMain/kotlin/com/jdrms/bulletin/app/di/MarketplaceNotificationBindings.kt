@@ -11,5 +11,6 @@ internal fun MarketplaceModule.createInterestNotificationCoordinator(
     listingObserver = marketplaceListingInsertObserver,
     listingEvents = interestListingEvents,
     matchLoader = MarketplaceInterestMatchLoader(searchMarketplace, ::invalidateReads),
+    preferenceStore = marketplaceInterestPreferenceStore,
     notifier = interestNotifier
 )

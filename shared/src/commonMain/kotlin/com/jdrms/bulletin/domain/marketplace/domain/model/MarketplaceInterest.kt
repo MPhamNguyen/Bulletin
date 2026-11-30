@@ -19,4 +19,10 @@ data class MarketplaceInterest(
         get() = attributes.allPredicates.size +
             (if (condition == null) 0 else 1) +
             (if (priceRange.isEmpty) 0 else 1)
+
+    fun matches(item: MarketplaceItem): Boolean =
+        category == item.category &&
+            (condition == null || item.condition == condition) &&
+            priceRange.contains(item.price.amount) &&
+            attributes.matches(item.attributes)
 }
