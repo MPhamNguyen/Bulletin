@@ -35,7 +35,7 @@ class ConversationReviewInteractionTest {
             assertEquals("Great", comment)
             pending.await()
         }
-        val interaction = ConversationReviewInteraction(submit, ::state, this)
+        val interaction = ConversationReviewInteraction(submit, { state() }, this)
         interaction.submit(4, " Great ")
         interaction.submit(4, "Great")
         assertEquals(ConversationReviewState.Submitting, interaction.state.value[SALE_LISTING_ID])
@@ -55,7 +55,7 @@ class ConversationReviewInteractionTest {
         val submit = useCase { _, _, _, _, _ ->
             if (++calls == 1) Result.Error(IllegalStateException("Offline")) else Result.Success(Unit)
         }
-        val interaction = ConversationReviewInteraction(submit, ::state, this)
+        val interaction = ConversationReviewInteraction(submit, { state() }, this)
         interaction.submit(5, "")
         runCurrent()
         assertEquals(ConversationReviewState.Failed("Offline"), interaction.state.value[SALE_LISTING_ID])
@@ -77,7 +77,7 @@ class ConversationReviewInteractionTest {
         assertIs<Result.Error>(differentIdentity(ListingReferenceId("1"), SenderId("buyer"), SenderId("seller"), 5, ""))
         assertEquals(0, calls)
         val pending = CompletableDeferred<Result<Unit>>()
-        val interaction = ConversationReviewInteraction(useCase { _, _, _, _, _ -> pending.await() }, ::state, this)
+        val interaction = ConversationReviewInteraction(useCase { _, _, _, _, _ -> pending.await() }, { state() }, this)
         interaction.submit(5, "")
         runCurrent()
         interaction.reset()
@@ -90,7 +90,7 @@ class ConversationReviewInteractionTest {
     fun restoredListingCannotSubmit() = runTest {
         val interaction = ConversationReviewInteraction(
             useCase { _, _, _, _, _ -> error("Must not save") },
-            { state().copy(listingPreviews = mapOf(SALE_LISTING_ID to listingSalePreview())) },
+            { state(isSold = false) },
             this
         )
         interaction.submit(5, "")
@@ -145,20 +145,21 @@ class ConversationReviewInteractionTest {
         CurrentMessageSenderProvider { Result.Success(MessageSender(SenderId("buyer"), "Buyer")) }
     )
 
-    private fun state(): MessagesUiState {
+    private fun state(isSold: Boolean = true): MessagesUiState {
         val conversation = Conversation(
             ConversationId("chat"),
             listOf(
                 ConversationParticipant(SenderId("buyer"), "Buyer"),
                 ConversationParticipant(SenderId("seller"), "Seller")
             ),
-            listingId = ListingReferenceId(SALE_LISTING_ID)
+            listingId = ListingReferenceId(SALE_LISTING_ID),
+            isListingSold = isSold
         )
         return MessagesUiState(
             viewerId = SenderId("buyer"),
             conversations = listOf(conversation),
             selectedConversationId = conversation.id,
-            listingPreviews = mapOf(SALE_LISTING_ID to listingSalePreview(sold = true))
+            pendingReviewConversationIds = setOf(conversation.id)
         )
     }
 }
