@@ -30,13 +30,8 @@ internal class ConversationReviewInteraction(
         val snapshot = currentState()
         val buyer = snapshot.viewerId ?: return
         val conversation = snapshot.conversations.firstOrNull { it.id == snapshot.selectedConversationId } ?: return
-        val listing = conversation.listingId
-        val seller = conversation.counterpart(buyer)
-        if (listing == null || seller == null ||
-            buyerRatingPromptSeller(snapshot.listingPreviews[listing.value], buyer, seller) == null
-        ) {
-            return
-        }
+        val listing = conversation.listingId ?: return
+        val seller = snapshot.buyerRatingSeller(conversation) ?: return
         submit(listing, buyer, seller.id, rating, comment)
     }
 

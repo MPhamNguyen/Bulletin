@@ -50,17 +50,11 @@ internal fun MessagesChatContent(
             Modifier.weight(1f).padding(horizontal = BulletinSpacing.m),
             navigation.onViewProfile
         )
-        val listingPreview = conversation.listingId?.value?.let(state.listingPreviews::get)
         val reviews by viewModel.reviews.state.collectAsState()
-        val hasReview = conversation.id in state.pendingReviewConversationIds ||
-            reviews[conversation.listingId?.value] == ConversationReviewState.Submitted
-        buyerRatingPromptSeller(listingPreview, state.viewerId, counterpart)?.takeIf { hasReview }?.let { seller ->
+        val reviewState = reviews[conversation.listingId?.value] ?: ConversationReviewState.Ready
+        state.buyerRatingSeller(conversation, reviewState == ConversationReviewState.Submitted)?.let { seller ->
             key(state.viewerId, conversation.listingId) {
-                BuyerSaleNotice(
-                    seller,
-                    reviews[conversation.listingId?.value] ?: ConversationReviewState.Ready,
-                    viewModel.reviews::submit
-                )
+                BuyerSaleNotice(seller.displayName, reviewState, viewModel.reviews::submit)
             }
         }
         if (lockReason != null) {

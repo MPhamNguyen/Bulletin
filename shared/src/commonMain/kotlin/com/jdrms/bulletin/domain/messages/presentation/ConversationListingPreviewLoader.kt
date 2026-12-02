@@ -2,6 +2,7 @@ package com.jdrms.bulletin.domain.messages.presentation
 
 import com.jdrms.bulletin.domain.messages.application.ConversationListingPreviewProvider
 import com.jdrms.bulletin.domain.messages.domain.model.Conversation
+import com.jdrms.bulletin.domain.messages.domain.model.ConversationId
 import com.jdrms.bulletin.domain.messages.domain.model.ListingReferenceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +22,18 @@ internal class ConversationListingPreviewLoader(
 ) {
     private val jobs = mutableMapOf<String, Job>()
 
-    fun load(inbox: InboxState) = load(inbox.conversations, inbox.unmatchedReviewRequests.map { it.listingId })
+    private var soldByConversation = emptyMap<ConversationId, Boolean>()
+
+    fun load(inbox: InboxState) {
+        val previous = soldByConversation
+        soldByConversation = inbox.conversations.associate { it.id to it.isListingSold }
+        load(inbox.conversations, inbox.unmatchedReviewRequests.map { it.listingId })
+        inbox.conversations.asSequence()
+            .filter { conversation -> previous[conversation.id]?.let { it != conversation.isListingSold } == true }
+            .mapNotNull { it.listingId?.value }
+            .distinct()
+            .forEach(::refresh)
+    }
 
     fun load(conversations: List<Conversation>, reviewListings: List<ListingReferenceId> = emptyList()) {
         val listingIds = conversations.mapNotNull { it.listingId?.value }.toSet() + reviewListings.map { it.value }
@@ -40,6 +52,7 @@ internal class ConversationListingPreviewLoader(
     fun cancel() {
         jobs.values.forEach { it.cancel() }
         jobs.clear()
+        soldByConversation = emptyMap()
     }
 
     private fun load(listingId: String) {

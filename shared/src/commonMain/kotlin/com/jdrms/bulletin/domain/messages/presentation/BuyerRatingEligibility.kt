@@ -1,17 +1,19 @@
 package com.jdrms.bulletin.domain.messages.presentation
 
-import com.jdrms.bulletin.domain.messages.application.ConversationListingPreview
+import com.jdrms.bulletin.domain.messages.domain.model.Conversation
+import com.jdrms.bulletin.domain.messages.domain.model.ConversationLockReason
 import com.jdrms.bulletin.domain.messages.domain.model.ConversationParticipant
-import com.jdrms.bulletin.domain.messages.domain.model.SenderId
 
-/** Returns the seller's display name when the viewer is the chosen buyer and should be asked to rate them. */
-internal fun buyerRatingPromptSeller(
-    preview: ConversationListingPreview?,
-    viewerId: SenderId?,
-    seller: ConversationParticipant?
-): String? {
-    if (preview?.isSold != true || viewerId == null || seller == null) return null
-    if (preview.soldToBuyerId != viewerId.value || preview.sellerId != seller.id.value) return null
-    if (preview.sellerId == viewerId.value) return null
-    return seller.displayName
+/** Inbox review requests are already matched to the signed-in buyer, listing, and seller. */
+internal fun MessagesUiState.buyerRatingSeller(
+    conversation: Conversation,
+    hasSubmitted: Boolean = false
+): ConversationParticipant? {
+    if (conversation.id != selectedConversationId || conversation.listingId == null ||
+        selectedConversationLockReason != ConversationLockReason.LISTING_SOLD
+    ) {
+        return null
+    }
+    if (!hasSubmitted && conversation.id !in pendingReviewConversationIds) return null
+    return conversation.counterpart(viewerId)
 }
